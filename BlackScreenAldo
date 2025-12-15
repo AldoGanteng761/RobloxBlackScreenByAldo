@@ -1,0 +1,246 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Ape Tu Woi-_- Hub",
+   LoadingTitle = "Loading Ape Tu Woi-_- Hub...",
+   LoadingSubtitle = "by Aldo",
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = "ApeTuWoiHub",
+      FileName = "Config"
+   },
+   KeySystem = false
+})
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TeleportService = game:GetService("TeleportService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- Black Screen Variables
+local blackScreenGui = nil
+local blackFrame = nil
+
+-- PLAYER TAB
+local PlayerTab = Window:CreateTab("Player", 4483362458)
+PlayerTab:CreateSlider({
+   Name = "WalkSpeed",
+   Range = {16, 300},
+   Increment = 1,
+   Suffix = " Speed",
+   CurrentValue = 16,
+   Flag = "WalkSpeed"
+})
+
+PlayerTab:CreateSlider({
+   Name = "JumpPower",
+   Range = {50, 300},
+   Increment = 1,
+   Suffix = " Power",
+   CurrentValue = 50,
+   Flag = "JumpPower"
+})
+
+-- MOVEMENT TAB
+local MovementTab = Window:CreateTab("Movement", 4483362458)
+local FlyToggle = MovementTab:CreateToggle({
+   Name = "Fly",
+   CurrentValue = false,
+   Flag = "Fly"
+})
+
+MovementTab:CreateSlider({
+   Name = "Fly Speed",
+   Range = {1, 50},
+   Increment = 1,
+   Suffix = "x",
+   CurrentValue = 10,
+   Flag = "FlySpeed"
+})
+
+local NoclipToggle = MovementTab:CreateToggle({
+   Name = "Noclip",
+   CurrentValue = false,
+   Flag = "Noclip"
+})
+
+-- VISUALS TAB
+local VisualsTab = Window:CreateTab("Visuals", 4483362458)
+local ESPToggle = VisualsTab:CreateToggle({
+   Name = "Player ESP",
+   CurrentValue = false,
+   Flag = "ESP"
+})
+
+-- FUN TAB (Black Screen)
+local FunTab = Window:CreateTab("Fun", 4483362458)
+local BlackScreenToggle = FunTab:CreateToggle({
+   Name = "Black Screen",
+   CurrentValue = false,
+   Flag = "BlackScreen",
+   Callback = function(Value)
+      if Value then
+         blackScreenGui = Instance.new("ScreenGui")
+         blackScreenGui.Parent = player:WaitForChild("PlayerGui")
+         blackScreenGui.ResetOnSpawn = false
+         blackScreenGui.IgnoreGuiInset = true
+
+         blackFrame = Instance.new("Frame")
+         blackFrame.Size = UDim2.new(1, 0, 1, 0)
+         blackFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+         blackFrame.BorderSizePixel = 0
+         blackFrame.ZIndex = 9999
+         blackFrame.Parent = blackScreenGui
+      else
+         if blackScreenGui then
+            blackScreenGui:Destroy()
+            blackScreenGui = nil
+            blackFrame = nil
+         end
+      end
+   end
+})
+
+-- MISC TAB
+local MiscTab = Window:CreateTab("Misc", 4483362458)
+MiscTab:CreateButton({
+   Name = "Rejoin Server",
+   Callback = function()
+      TeleportService:Teleport(game.PlaceId, player)
+   end
+})
+
+-- IMPLEMENTASI FITUR
+-- WalkSpeed & JumpPower
+task.spawn(function()
+   while task.wait() do
+      pcall(function()
+         if player.Character and player.Character:FindFirstChild("Humanoid") then
+            player.Character.Humanoid.WalkSpeed = Rayfield.Flags["WalkSpeed"].CurrentValue
+            player.Character.Humanoid.JumpPower = Rayfield.Flags["JumpPower"].CurrentValue
+         end
+      end)
+   end
+end)
+
+-- Noclip
+local noclipConn
+NoclipToggle.Callback = function(Value)
+   if Value then
+      noclipConn = RunService.Stepped:Connect(function()
+         pcall(function()
+            for _, part in pairs(player.Character:GetDescendants()) do
+               if part:IsA("BasePart") then
+                  part.CanCollide = false
+               end
+            end
+         end)
+      end)
+   else
+      if noclipConn then noclipConn:Disconnect() end
+   end
+end
+
+-- Fly
+local flyConn, bodyVel, bodyGyro
+local flyKeys = {W = false, A = false, S = false, D = false, Space = false, Shift = false}
+
+UserInputService.InputBegan:Connect(function(inp)
+   if inp.KeyCode == Enum.KeyCode.W then flyKeys.W = true end
+   if inp.KeyCode == Enum.KeyCode.A then flyKeys.A = true end
+   if inp.KeyCode == Enum.KeyCode.S then flyKeys.S = true end
+   if inp.KeyCode == Enum.KeyCode.D then flyKeys.D = true end
+   if inp.KeyCode == Enum.KeyCode.Space then flyKeys.Space = true end
+   if inp.KeyCode == Enum.KeyCode.LeftShift then flyKeys.Shift = true end
+end)
+
+UserInputService.InputEnded:Connect(function(inp)
+   if inp.KeyCode == Enum.KeyCode.W then flyKeys.W = false end
+   if inp.KeyCode == Enum.KeyCode.A then flyKeys.A = false end
+   if inp.KeyCode == Enum.KeyCode.S then flyKeys.S = false end
+   if inp.KeyCode == Enum.KeyCode.D then flyKeys.D = false end
+   if inp.KeyCode == Enum.KeyCode.Space then flyKeys.Space = false end
+   if inp.KeyCode == Enum.KeyCode.LeftShift then flyKeys.Shift = false end
+end)
+
+FlyToggle.Callback = function(Value)
+   if Value then
+      local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+      if not root then return end
+
+      bodyGyro = Instance.new("BodyGyro")
+      bodyGyro.P = 9000
+      bodyGyro.MaxTorque = Vector3.new(400000,400000,400000)
+      bodyGyro.CFrame = camera.CFrame
+      bodyGyro.Parent = root
+
+      bodyVel = Instance.new("BodyVelocity")
+      bodyVel.MaxForce = Vector3.new(400000,400000,400000)
+      bodyVel.Velocity = Vector3.new(0,0,0)
+      bodyVel.Parent = root
+
+      flyConn = RunService.Heartbeat:Connect(function()
+         local move = Vector3.new()
+         if flyKeys.W then move = move + camera.CFrame.LookVector end
+         if flyKeys.S then move = move - camera.CFrame.LookVector end
+         if flyKeys.A then move = move - camera.CFrame.RightVector end
+         if flyKeys.D then move = move + camera.CFrame.RightVector end
+         if flyKeys.Space then move = move + Vector3.new(0,1,0) end
+         if flyKeys.Shift then move = move - Vector3.new(0,1,0) end
+
+         bodyVel.Velocity = move * (Rayfield.Flags["FlySpeed"].CurrentValue * 10)
+         bodyGyro.CFrame = camera.CFrame
+      end)
+   else
+      if flyConn then flyConn:Disconnect() end
+      if bodyVel then bodyVel:Destroy() end
+      if bodyGyro then bodyGyro:Destroy() end
+   end
+end
+
+-- Simple ESP
+local espBoxes = {}
+ESPToggle.Callback = function(Value)
+   if Value then
+      for _, plr in pairs(Players:GetPlayers()) do
+         if plr ~= player and plr.Character and plr.Character:FindFirstChild("Head") then
+            local box = Drawing.new("Square")
+            box.Thickness = 2
+            box.Color = Color3.fromRGB(255,0,0)
+            box.Filled = false
+            box.Transparency = 1
+
+            local conn
+            conn = RunService.RenderStepped:Connect(function()
+               if not Rayfield.Flags["ESP"].CurrentValue or not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then
+                  box.Visible = false
+                  return
+               end
+               local rootPos, onScreen = camera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position)
+               if onScreen then
+                  local headPos = camera:WorldToViewportPoint(plr.Character.Head.Position)
+                  local legPos = camera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position - Vector3.new(0,3,0))
+                  local size = math.abs(headPos.Y - legPos.Y)
+                  box.Size = Vector2.new(size * 1.4, size)
+                  box.Position = Vector2.new(rootPos.X - box.Size.X/2, rootPos.Y - box.Size.Y/2)
+                  box.Visible = true
+               else
+                  box.Visible = false
+               end
+            end)
+            espBoxes[plr] = {box = box, conn = conn}
+         end
+      end
+   else
+      for _, data in pairs(espBoxes) do
+         data.box:Remove()
+         if data.conn then data.conn:Disconnect() end
+      end
+      espBoxes = {}
+   end
+end
+
+Rayfield:LoadConfiguration()
